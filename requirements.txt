@@ -1,0 +1,9 @@
+# Tested on Vessl (RTX 3090, driver 550 / CUDA 12.4, Python 3.10).
+# vllm 0.6.3.post1 pins torch 2.4.0+cu121, which this driver supports; newer vllm needs CUDA >= 12.8.
+vllm==0.6.3.post1; platform_system == "Linux"
+transformers>=4.45,<4.47
+datasets>=2.19
+peft==0.13.2
+accelerate>=0.33
+matplotlib
+pandas
