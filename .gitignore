@@ -1,0 +1,24 @@
+# Python environments and caches
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Local credentials
+.env
+.env.*
+
+# Generated experiment artifacts
+/checkpoints/
+/data/
+/results/
+/smoke_results/
+/reproduced_reports/
+/logs/
+
+# Local course submissions and notes
+/submission/
+/HANDOFF.md
+/*.pdf
+/demo/demo.gif
+/demo/demo.mp4
