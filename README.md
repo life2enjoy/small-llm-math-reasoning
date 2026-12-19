@@ -1,38 +1,38 @@
-# Math Reasoning with Small Language Models
+# 소형 언어 모델의 수학 문장제 풀이
 
-**English** · [한국어](README.ko.md)
+**한국어** · [English](README.en.md)
 
-Deep neural networks course project · December 2026
+심층신경망 기말 프로젝트 · 2026년 12월
 
-How much can prompting and fine-tuning improve grade-school math reasoning in 1B–3B language models? This project benchmarks four Qwen2.5 and Llama 3.2 models on GSM8K and SVAMP, then compares two ways to fine-tune Qwen2.5-1.5B with LoRA on a single RTX 3090.
+프롬프팅과 미세조정으로 10억~30억 개 파라미터 규모의 언어 모델이 푸는 수학 문장제의 정확도를 얼마나 높일 수 있을까? Qwen2.5와 Llama 3.2 계열 모델 4종을 GSM8K와 SVAMP에서 평가하고, RTX 3090 한 장으로 Qwen2.5-1.5B의 두 가지 LoRA 미세조정 방식을 비교했다.
 
-## Results
+## 주요 결과
 
-**Fine-tuning on answer-verified, self-generated solutions raised Qwen2.5-1.5B from 69.3% to 73.8% on GSM8K (+4.5 percentage points) and from 80.0% to 81.0% on SVAMP (+1.0 point).**
+**모델이 생성한 풀이 중 최종 답이 일치하는 풀이를 골라 미세조정한 결과, Qwen2.5-1.5B의 정확도가 GSM8K에서 69.3%에서 73.8%로(+4.5%p), SVAMP에서 80.0%에서 81.0%로(+1.0%p) 올랐다.**
 
-| Qwen2.5-1.5B-Instruct · zero-shot CoT | GSM8K (1,319) | SVAMP (300) |
+| Qwen2.5-1.5B-Instruct · 제로샷 CoT | GSM8K (1,319문제) | SVAMP (300문제) |
 | --- | ---: | ---: |
-| Base instruct model | 69.3% (914/1,319) | 80.0% (240/300) |
-| LoRA on human-written solutions | 61.9% (817/1,319) | 69.3% (208/300) |
-| LoRA on answer-verified model solutions | **73.8% (974/1,319)** | **81.0% (243/300)** |
+| 미세조정 전 모델 | 69.3% (914/1,319) | 80.0% (240/300) |
+| 사람이 작성한 풀이로 학습한 LoRA | 61.9% (817/1,319) | 69.3% (208/300) |
+| 최종 답을 확인한 모델 생성 풀이로 학습한 LoRA | **73.8% (974/1,319)** | **81.0% (243/300)** |
 
-![Bar chart comparing the base model and both LoRA variants on GSM8K and SVAMP](reports/fig_lora.png)
+![GSM8K와 SVAMP에서 미세조정 전 모델과 두 LoRA 어댑터의 정확도를 비교한 막대그래프](reports/fig_lora.png)
 
-Across the prompting runs, Qwen2.5-3B-Instruct with 8-shot chain-of-thought and self-consistency scored highest on both benchmarks, reaching **88.2% on GSM8K** and **92.3% on SVAMP**.
+프롬프팅 실험에서는 8개 예시를 제시하는 CoT에 자기 일관성 투표를 적용한 Qwen2.5-3B-Instruct가 두 벤치마크에서 가장 높은 정확도를 기록했다. **GSM8K 88.2%, SVAMP 92.3%**였다.
 
-[All 36 experiment results](reports/accuracy_table.md) · [Metrics CSV](reports/all_metrics.csv) · [Prompting chart](reports/fig_prompting.png) · [Training loss](reports/fig_loss.png)
+[36개 실험 결과표](reports/accuracy_table.md) · [지표 CSV](reports/all_metrics.csv) · [프롬프팅 비교 그래프](reports/fig_prompting.png) · [학습 손실 그래프](reports/fig_loss.png)
 
-## Experimental setup
+## 실험 설계
 
-- **Prompting.** Four instruct models (Qwen2.5 1.5B and 3B, Llama 3.2 1B and 3B) each ran with direct answers, zero-shot chain-of-thought (CoT), 8-shot CoT, and 8-shot CoT with self-consistency. The self-consistency run sampled five completions and voted over their extracted numeric answers.
-- **Fine-tuning.** Both adapters started from the same Qwen2.5-1.5B-Instruct checkpoint and trained for one epoch with LoRA rank 16, updating 18.5M parameters (1.18%). The human-written run used 7,473 GSM8K training solutions. For the rejection-sampling fine-tuning (RFT) run, the base model generated four solutions per training problem. Up to two distinct solutions with a matching final answer were kept, yielding 12,542 solutions across 6,799 problems.
-- **Evaluation.** Accuracy measures whether the extracted numeric answer matches the reference. All demonstrations and fine-tuning examples came from GSM8K train. The evaluation used the held-out GSM8K test split and the SVAMP test split provided by ChilleD.
+- **프롬프팅.** Qwen2.5 1.5B·3B와 Llama 3.2 1B·3B의 지시형 모델을 대상으로 직접 답변, 제로샷 단계별 추론(Chain-of-Thought, CoT), 8샷 CoT, 8샷 CoT와 자기 일관성(self-consistency)을 비교했다. 자기 일관성 조건에서는 문제마다 답변 5개를 샘플링하고, 추출한 숫자 답에 다수결을 적용했다.
+- **미세조정.** 두 어댑터 모두 동일한 Qwen2.5-1.5B-Instruct 체크포인트에서 시작해 LoRA 랭크 16으로 1에포크 학습했다. 학습 대상 파라미터는 약 1,850만 개로 전체의 1.18%다. 사람이 작성한 풀이를 사용한 실험은 GSM8K 학습 풀이 7,473개를 사용했다. 기각 샘플링 기반 미세조정(Rejection Sampling Fine-Tuning, RFT) 실험은 모델이 학습 문제마다 풀이 4개를 생성한 뒤, 최종 답이 정답과 일치하는 서로 다른 풀이를 문제당 최대 2개까지 남겼다. 이렇게 6,799개 문제에서 풀이 12,542개를 선별했다.
+- **평가.** 모델 응답에서 추출한 숫자가 정답과 일치하면 정답으로 처리했다. 프롬프트 예시와 미세조정 데이터는 GSM8K 학습 세트에서 가져왔다. 평가는 GSM8K 테스트 세트와 ChilleD가 제공하는 SVAMP 테스트 세트로 진행했다.
 
-The two LoRA runs used different numbers of problems and training solutions. The RFT filter checked final answers, so the experiment measures answer accuracy and leaves the correctness of intermediate reasoning unverified.
+두 LoRA 실험은 학습에 사용한 문제와 풀이 수가 달랐다. RFT 풀이 선별과 테스트 채점은 최종 숫자 답의 일치 여부를 기준으로 했다.
 
-## Reproduce the experiments
+## 실험 재현
 
-The original runs used Linux, Python 3.10, an NVIDIA RTX 3090 (24 GB), and vLLM 0.6.3.post1. Run the commands from the repository root.
+실험 환경은 Linux, Python 3.10, NVIDIA RTX 3090(24GB), vLLM 0.6.3.post1이다. 저장소 루트에서 다음 명령을 실행하면 GSM8K 문제 5개로 추론을 확인할 수 있다.
 
 ```bash
 python3.10 -m venv .venv
@@ -44,9 +44,9 @@ python -m mathllm.infer --model Qwen/Qwen2.5-1.5B-Instruct \
 ```
 
 <details>
-<summary>Run the full prompting benchmark</summary>
+<summary>전체 프롬프팅 벤치마크 실행</summary>
 
-Request access to both Llama 3.2 model repositories on Hugging Face and authenticate locally with `huggingface-cli login` before running the Llama models.
+Llama 3.2 모델을 실행하려면 Hugging Face에서 두 모델의 접근 권한을 받은 뒤 `huggingface-cli login`으로 인증한다.
 
 ```bash
 for model in Qwen/Qwen2.5-1.5B-Instruct Qwen/Qwen2.5-3B-Instruct \
@@ -62,7 +62,7 @@ done
 </details>
 
 <details>
-<summary>Train the LoRA adapters and evaluate them</summary>
+<summary>LoRA 어댑터 학습 및 평가</summary>
 
 ```bash
 model=Qwen/Qwen2.5-1.5B-Instruct
@@ -85,32 +85,32 @@ done
 
 </details>
 
-Each evaluation writes per-problem predictions and a metrics JSON file to `results/<tag>/<dataset>/`. After the full runs, generate new tables and charts with `python -m mathllm.report --out reproduced_reports`. The training-loss chart reads the histories written by the two training runs.
+평가를 실행하면 문제별 예측과 지표 JSON이 `results/<tag>/<dataset>/`에 저장된다. 전체 실험을 마친 뒤 `python -m mathllm.report --out reproduced_reports`를 실행하면 표와 그래프를 다시 만들 수 있다. 학습 손실 그래프에는 두 미세조정 실행에서 저장한 학습 기록이 사용된다.
 
-## Demo
+## 데모
 
-The terminal preview shows three GSM8K cases selected because the RFT adapter corrected a base-model error, followed by a custom problem.
+터미널 데모에서는 미세조정 전 모델이 틀리고 RFT 어댑터가 맞힌 GSM8K 문제 3개와 데모용으로 작성한 문제 1개를 비교한다.
 
 <details>
-<summary>View the terminal demo</summary>
+<summary>터미널 데모 보기</summary>
 
-![Terminal preview comparing the base model and the RFT LoRA adapter](demo/preview.gif)
+![미세조정 전 모델과 RFT LoRA 어댑터의 풀이를 비교한 터미널 미리보기](demo/preview.gif)
 
 </details>
 
-Run the same comparison after training the RFT adapter:
+RFT 어댑터 학습을 마친 뒤 아래 명령으로 데모를 실행할 수 있다.
 
 ```bash
 python -m mathllm.demo --lora checkpoints/qwen2.5-1.5b-gsm8k-rft-lora/adapter \
   --custom 'A bakery sells muffins at 3 for $4. Lena buys 18 muffins and pays with a $50 bill. How much change does she get?'
 ```
 
-## Code and data
+## 코드와 데이터
 
-| Files | Role |
+| 파일 | 역할 |
 | --- | --- |
-| [`infer.py`](mathllm/infer.py), [`prompts.py`](mathllm/prompts.py), [`evaluate.py`](mathllm/evaluate.py) | Batched vLLM inference, prompt templates, numeric scoring, and self-consistency voting |
-| [`train_lora.py`](mathllm/train_lora.py), [`self_distill.py`](mathllm/self_distill.py) | PEFT training with solution-only loss and rejection-sampled training data |
-| [`data.py`](mathllm/data.py), [`report.py`](mathllm/report.py), [`demo.py`](mathllm/demo.py) | Dataset loading, experiment summaries, and a side-by-side terminal comparison |
+| [`infer.py`](mathllm/infer.py), [`prompts.py`](mathllm/prompts.py), [`evaluate.py`](mathllm/evaluate.py) | vLLM 배치 추론, 프롬프트 구성, 숫자 답안 채점 및 자기 일관성 투표 |
+| [`train_lora.py`](mathllm/train_lora.py), [`self_distill.py`](mathllm/self_distill.py) | 풀이 토큰에만 손실을 적용하는 PEFT 학습 및 기각 샘플링을 통한 학습 데이터 생성 |
+| [`data.py`](mathllm/data.py), [`report.py`](mathllm/report.py), [`demo.py`](mathllm/demo.py) | 데이터셋 로딩, 실험 결과 집계 및 모델 비교 데모 |
 
-Upstream datasets and models are available at [GSM8K](https://huggingface.co/datasets/openai/gsm8k), [SVAMP](https://huggingface.co/datasets/ChilleD/SVAMP), [Qwen2.5](https://huggingface.co/collections/Qwen/qwen25), and [Llama 3.2](https://huggingface.co/collections/meta-llama/llama-32).
+원본 데이터셋과 모델은 Hugging Face에서 확인할 수 있다. [GSM8K](https://huggingface.co/datasets/openai/gsm8k) · [SVAMP](https://huggingface.co/datasets/ChilleD/SVAMP) · [Qwen2.5](https://huggingface.co/collections/Qwen/qwen25) · [Llama 3.2](https://huggingface.co/collections/meta-llama/llama-32)
