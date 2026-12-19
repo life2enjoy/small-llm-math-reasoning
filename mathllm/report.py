@@ -1,8 +1,4 @@
-"""Aggregate results/ into tables and slide-ready figures.
-
-    python -m mathllm.report                   # reads results/, writes reports/
-    python -m mathllm.report --results results --checkpoints checkpoints
-"""
+"""Summarize evaluation runs or regenerate reports from a saved metrics CSV."""
 from __future__ import annotations
 
 import argparse
@@ -21,7 +17,7 @@ MODEL_LABEL = {"Qwen2.5-1.5B-Instruct": "Qwen2.5-1.5B", "Qwen2.5-3B-Instruct": "
 METHOD_ORDER = ["direct", "zs_cot", "fs_cot", "fs_cot_sc"]
 METHOD_LABEL = {"direct": "Direct answer", "zs_cot": "Zero-shot CoT", "fs_cot": "8-shot CoT",
                 "fs_cot_sc": "8-shot CoT +\nself-consistency"}
-DATASET_LABEL = {"gsm8k": "GSM8K (1,319)", "svamp": "SVAMP (300)"}
+DATASET_LABEL = {"gsm8k": "GSM8K", "svamp": "SVAMP"}
 
 # one color per model, same in every figure
 SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
@@ -35,6 +31,12 @@ def load_metrics(results: Path) -> pd.DataFrame:
     df = pd.DataFrame(rows)
     df["accuracy"] = df["accuracy"] * 100
     return df
+
+
+def dataset_label(dataset: str, rows: pd.DataFrame) -> str:
+    counts = rows.loc[rows["dataset"] == dataset, "n_problems"].unique()
+    label = DATASET_LABEL.get(dataset, dataset)
+    return f"{label} ({counts[0]:,})" if len(counts) == 1 else label
 
 
 def style_axes(ax):
@@ -52,12 +54,14 @@ def bar_group(ax, groups, series, values, colors, width=0.8):
     n = len(series)
     bw = width / n
     for si, (name, color) in enumerate(zip(series, colors)):
+        label = name
         for gi, _ in enumerate(groups):
             v = values[si][gi]
             if pd.isna(v):
                 continue
             x = gi - width / 2 + bw * (si + 0.5)
-            ax.bar(x, v, bw - 0.02, color=color, edgecolor=SURFACE, linewidth=2, label=name if gi == 0 else None)
+            ax.bar(x, v, bw - 0.02, color=color, edgecolor=SURFACE, linewidth=2, label=label)
+            label = None
             ax.text(x, v + 1, f"{v:.0f}", ha="center", va="bottom", fontsize=8, color=INK2)
     ax.set_xticks(range(len(groups)))
     ax.set_xticklabels(groups)
@@ -67,7 +71,9 @@ def bar_group(ax, groups, series, values, colors, width=0.8):
 def fig_prompting(df: pd.DataFrame, out: Path):
     base = df[df["tag"].isin(MODEL_ORDER)]
     models = [m for m in MODEL_ORDER if m in set(base["tag"])]
-    datasets = [d for d in ("gsm8k", "svamp") if d in set(base["dataset"])]
+    datasets = [d for d in DATASET_LABEL if d in set(base["dataset"])]
+    if not datasets:
+        return
     fig, axes = plt.subplots(1, len(datasets), figsize=(6.5 * len(datasets), 4.6), sharey=True, squeeze=False)
     fig.patch.set_facecolor(SURFACE)
     for ax, d in zip(axes[0], datasets):
@@ -76,10 +82,13 @@ def fig_prompting(df: pd.DataFrame, out: Path):
         vals = [[sub.get((m, meth), float("nan")) for meth in METHOD_ORDER] for m in models]
         bar_group(ax, [METHOD_LABEL[x] for x in METHOD_ORDER], [MODEL_LABEL[m] for m in models], vals,
                   [SERIES[MODEL_ORDER.index(m)] for m in models])
-        ax.set_title(DATASET_LABEL[d], color=INK, fontsize=12, loc="left", pad=10)
+        ax.set_title(dataset_label(d, base), color=INK, fontsize=12, loc="left", pad=10)
     axes[0][0].set_ylabel("Accuracy (%)", color=INK2)
-    handles, labels = axes[0][0].get_legend_handles_labels()
-    fig.legend(handles, labels, frameon=False, fontsize=10, labelcolor=INK2, loc="upper left",
+    legend = {}
+    for ax in axes[0]:
+        handles, labels = ax.get_legend_handles_labels()
+        legend.update(zip(labels, handles))
+    fig.legend(legend.values(), legend.keys(), frameon=False, fontsize=10, labelcolor=INK2, loc="upper left",
                ncol=len(models), bbox_to_anchor=(0.01, 0.93))
     fig.suptitle("Accuracy by prompting method and model", color=INK, fontsize=14, x=0.01, ha="left")
     fig.tight_layout(rect=(0, 0, 1, 0.88))
@@ -100,18 +109,19 @@ def fig_lora(df: pd.DataFrame, out: Path):
     variants = [v for v in LORA_VARIANTS if (zs["tag"] == v[0]).any()]
     if not variants:
         return
-    datasets = [d for d in ("gsm8k", "svamp") if d in set(zs["dataset"])]
 
     def get(tag, d):
         sel = zs[(zs["tag"] == tag) & (zs["dataset"] == d)]["accuracy"]
         return sel.mean() if len(sel) else float("nan")
 
     series = [("Qwen2.5-1.5B-Instruct", "Base model", SERIES[0])] + [(t, l, c) for t, l, c, _ in variants]
+    zs = zs[zs["tag"].isin([tag for tag, _, _ in series])]
+    datasets = [d for d in DATASET_LABEL if d in set(zs["dataset"])]
     vals = [[get(t, d) for d in datasets] for t, _, _ in series]
     fig, ax = plt.subplots(figsize=(7, 4.4))
     fig.patch.set_facecolor(SURFACE)
     style_axes(ax)
-    bar_group(ax, [DATASET_LABEL[d] for d in datasets], [l for _, l, _ in series], vals, [c for _, _, c in series],
+    bar_group(ax, [dataset_label(d, zs) for d in datasets], [l for _, l, _ in series], vals, [c for _, _, c in series],
               width=0.7)
     ax.set_ylabel("Accuracy (%)", color=INK2)
     ax.legend(frameon=False, fontsize=9, labelcolor=INK2, loc="lower left", ncol=1, bbox_to_anchor=(0, 1.0))
@@ -148,21 +158,39 @@ def fig_loss(ckpt_root: Path, out: Path):
     plt.close(fig)
 
 
+def accuracy_table(df: pd.DataFrame) -> str:
+    table = df.pivot_table(index=["dataset", "tag"], columns="method", values="accuracy")
+    table = table.reindex(columns=METHOD_ORDER)
+    methods = [METHOD_LABEL[method].replace("\n", " ") for method in METHOD_ORDER]
+    lines = ["# Benchmark accuracy", "", "A dash indicates an unevaluated setting."]
+    for dataset, rows in table.groupby(level="dataset", sort=False):
+        lines.extend([
+            "", f"## {dataset_label(dataset, df)}", "",
+            "| Model | " + " | ".join(methods) + " |",
+            "| --- | " + " | ".join(["---:"] * len(methods)) + " |",
+        ])
+        for (_, tag), scores in rows.iterrows():
+            cells = [f"{score:.1f}%" if pd.notna(score) else "\u2014" for score in scores]
+            tag = tag.replace("|", r"\|")
+            lines.append("| " + " | ".join([tag, *cells]) + " |")
+    return "\n".join(lines) + "\n"
+
+
 def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--results", default="results")
+    p = argparse.ArgumentParser(description=__doc__)
+    source = p.add_mutually_exclusive_group()
+    source.add_argument("--results", type=Path, default=Path("results"), help="directory of per-run JSON metrics")
+    source.add_argument("--metrics-csv", type=Path, help="saved all_metrics.csv with accuracy in percent")
     p.add_argument("--checkpoints", default="checkpoints", help="folder holding the LoRA run directories")
     p.add_argument("--out", default="reports")
     args = p.parse_args()
+    df = pd.read_csv(args.metrics_csv) if args.metrics_csv else load_metrics(args.results)
+    if df.empty:
+        p.error("no metrics to report")
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-
-    df = load_metrics(Path(args.results))
     df.sort_values(["dataset", "tag", "method"]).to_csv(out / "all_metrics.csv", index=False)
-    table = df.pivot_table(index=["dataset", "tag"], columns="method", values="accuracy")
-    table = table[[m for m in METHOD_ORDER if m in table.columns]].round(1)
-    (out / "accuracy_table.md").write_text(table.to_string())
-    print(table.to_string())
+    (out / "accuracy_table.md").write_text(accuracy_table(df), encoding="utf-8")
 
     fig_prompting(df, out / "fig_prompting.png")
     fig_lora(df, out / "fig_lora.png")

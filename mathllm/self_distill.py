@@ -29,11 +29,13 @@ def main():
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--seed", type=int, default=0)
     args = p.parse_args()
+    if args.samples < 1 or args.keep < 1:
+        p.error("--samples and --keep must be positive")
 
     from transformers import AutoTokenizer
 
-    tok = AutoTokenizer.from_pretrained(args.model)
     train = load_examples("gsm8k", "train", args.limit)
+    tok = AutoTokenizer.from_pretrained(args.model)
     prompts = [tok.apply_chat_template(build_messages("zs_cot", ex.question), tokenize=False, add_generation_prompt=True)
                for ex in train]
     gens = generate_vllm(args.model, prompts, args.samples, args.temperature, 0.95, args.max_new_tokens, args.seed)

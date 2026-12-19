@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from itertools import islice
 from pathlib import Path
 
 import torch
@@ -36,7 +37,10 @@ def parse_args():
     p.add_argument("--data", default=None,
                    help="jsonl with question/solution rows (e.g. from mathllm.self_distill); "
                         "default: human-written GSM8K train solutions")
-    return p.parse_args()
+    args = p.parse_args()
+    if args.limit is not None and args.limit < 1:
+        p.error("--limit must be positive")
+    return args
 
 
 class SFTDataset(Dataset):
@@ -80,6 +84,16 @@ def make_collator(pad_id):
 def main():
     args = parse_args()
     out = Path(args.output)
+    if args.data:
+        with open(args.data, encoding="utf-8") as f:
+            rows = map(json.loads, islice(f, args.limit))
+            examples = [Example(row["id"], row["question"], float(row["answer"]), row["solution"])
+                        for row in rows]
+    else:
+        examples = load_examples("gsm8k", "train", args.limit)
+    if not examples:
+        raise SystemExit("No training examples found.")
+
     tok = AutoTokenizer.from_pretrained(args.model)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
@@ -92,13 +106,6 @@ def main():
     model = get_peft_model(model, lora)
     model.print_trainable_parameters()
 
-    if args.data:
-        with open(args.data, encoding="utf-8") as f:
-            rows = [json.loads(line) for line in f]
-        examples = [Example(r["id"], r["question"], float(r["answer"]), r["solution"]) for r in rows]
-        examples = examples[: args.limit] if args.limit else examples
-    else:
-        examples = load_examples("gsm8k", "train", args.limit)
     train = SFTDataset(tok, examples, args.max_len)
     print(f"training examples: {len(train)}")
 

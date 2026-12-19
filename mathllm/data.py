@@ -4,9 +4,8 @@ from __future__ import annotations
 import random
 import re
 from dataclasses import dataclass
+from itertools import islice
 from typing import List, Optional
-
-from datasets import load_dataset
 
 
 @dataclass
@@ -33,23 +32,27 @@ def clean_gsm8k_solution(answer: str) -> str:
 
 
 def load_examples(name: str, split: str = "test", limit: Optional[int] = None) -> List[Example]:
+    if limit is not None and limit < 1:
+        raise ValueError("limit must be positive")
+
+    from datasets import load_dataset
+
     if name == "gsm8k":
         ds = load_dataset("openai/gsm8k", "main", split=split)
-        examples = [
+        return [
             Example(f"gsm8k-{split}-{i}", r["question"], _gsm8k_final(r["answer"]), clean_gsm8k_solution(r["answer"]))
-            for i, r in enumerate(ds)
+            for i, r in enumerate(islice(ds, limit))
         ]
-    elif name == "svamp":
+    if name == "svamp":
         ds = load_dataset("ChilleD/SVAMP", split=split)
         examples = []
-        for r in ds:
+        for r in islice(ds, limit):
             body = r["Body"].strip()
             if not body.endswith((".", "?", "!")):
                 body += "."
             examples.append(Example(r["ID"], f"{body} {r['Question'].strip()}", float(r["Answer"])))
-    else:
-        raise ValueError(f"unknown dataset: {name}")
-    return examples[:limit] if limit else examples
+        return examples
+    raise ValueError(f"unknown dataset: {name}")
 
 
 def fewshot_examples(k: int, seed: int = 0) -> List[Example]:
