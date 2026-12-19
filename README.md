@@ -1,5 +1,7 @@
 # Math Reasoning with Small Language Models
 
+**English** · [한국어](README.ko.md)
+
 Deep neural networks course project · December 2026
 
 How much can prompting and fine-tuning improve grade-school math reasoning in 1B–3B language models? This project benchmarks four Qwen2.5 and Llama 3.2 models on GSM8K and SVAMP, then compares two ways to fine-tune Qwen2.5-1.5B with LoRA on a single RTX 3090.
