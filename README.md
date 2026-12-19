@@ -1,4 +1,4 @@
-# 소형 언어 모델의 수학 문장제 풀이
+# Math Reasoning with Small Language Models
 
 **한국어** · [English](README.en.md)
 
