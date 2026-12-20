@@ -15,8 +15,8 @@ MODEL_ORDER = ["Qwen2.5-1.5B-Instruct", "Qwen2.5-3B-Instruct", "Llama-3.2-1B-Ins
 MODEL_LABEL = {"Qwen2.5-1.5B-Instruct": "Qwen2.5-1.5B", "Qwen2.5-3B-Instruct": "Qwen2.5-3B",
                "Llama-3.2-1B-Instruct": "Llama-3.2-1B", "Llama-3.2-3B-Instruct": "Llama-3.2-3B"}
 METHOD_ORDER = ["direct", "zs_cot", "fs_cot", "fs_cot_sc"]
-METHOD_LABEL = {"direct": "Direct answer", "zs_cot": "Zero-shot CoT", "fs_cot": "8-shot CoT",
-                "fs_cot_sc": "8-shot CoT +\nself-consistency"}
+METHOD_LABEL = {"direct": "Direct answer", "zs_cot": "Zero-shot CoT", "fs_cot": "Few-shot CoT",
+                "fs_cot_sc": "Few-shot CoT +\nself-consistency"}
 DATASET_LABEL = {"gsm8k": "GSM8K", "svamp": "SVAMP"}
 
 # one color per model, same in every figure
@@ -105,7 +105,7 @@ LORA_VARIANTS = [
 
 
 def fig_lora(df: pd.DataFrame, out: Path):
-    zs = df[df["method"] == "zs_cot"]
+    zs = df[(df["method"] == "zs_cot") & df["dataset"].isin(DATASET_LABEL)]
     variants = [v for v in LORA_VARIANTS if (zs["tag"] == v[0]).any()]
     if not variants:
         return
@@ -182,7 +182,7 @@ def main():
     source.add_argument("--results", type=Path, default=Path("results"), help="directory of per-run JSON metrics")
     source.add_argument("--metrics-csv", type=Path, help="saved all_metrics.csv with accuracy in percent")
     p.add_argument("--checkpoints", default="checkpoints", help="folder holding the LoRA run directories")
-    p.add_argument("--out", default="reports")
+    p.add_argument("--out", default="reproduced_reports", help="output directory (default: %(default)s)")
     args = p.parse_args()
     df = pd.read_csv(args.metrics_csv) if args.metrics_csv else load_metrics(args.results)
     if df.empty:

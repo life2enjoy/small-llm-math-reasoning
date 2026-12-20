@@ -14,17 +14,16 @@ METHODS = ["direct", "zs_cot", "fs_cot", "fs_cot_sc"]
 
 
 def build_messages(method: str, question: str, shots: Optional[List[Example]] = None) -> List[Dict[str, str]]:
-    msgs = [{"role": "system", "content": SYSTEM}]
-    if method == "direct":
-        msgs.append({"role": "user", "content": f"{question}\n\n{DIRECT_SUFFIX}"})
-    elif method == "zs_cot":
-        msgs.append({"role": "user", "content": f"{question}\n\n{COT_SUFFIX}"})
-    elif method in ("fs_cot", "fs_cot_sc"):
-        assert shots, "few-shot methods need demonstrations"
-        for s in shots:
-            msgs.append({"role": "user", "content": f"{s.question}\n\n{COT_SUFFIX}"})
-            msgs.append({"role": "assistant", "content": s.solution})
-        msgs.append({"role": "user", "content": f"{question}\n\n{COT_SUFFIX}"})
-    else:
+    if method not in METHODS:
         raise ValueError(f"unknown method: {method}")
+
+    msgs = [{"role": "system", "content": SYSTEM}]
+    if method in ("fs_cot", "fs_cot_sc"):
+        assert shots, "few-shot methods need demonstrations"
+        for example in shots:
+            msgs.append({"role": "user", "content": f"{example.question}\n\n{COT_SUFFIX}"})
+            msgs.append({"role": "assistant", "content": example.solution})
+
+    suffix = DIRECT_SUFFIX if method == "direct" else COT_SUFFIX
+    msgs.append({"role": "user", "content": f"{question}\n\n{suffix}"})
     return msgs

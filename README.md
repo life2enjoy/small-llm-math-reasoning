@@ -83,7 +83,7 @@ python -m mathllm.report --results results --out reproduced_reports
 python -m mathllm.demo --lora "$rft/adapter"
 ```
 
-Each run writes per-problem predictions and metrics under `results/<tag>/<dataset>/`. Rebuilding the training-loss chart uses the training histories under `checkpoints/`.
+Each run writes per-problem predictions and metrics under `results/<tag>/<dataset>/`. The report command defaults to `reproduced_reports/` and reads training histories under `checkpoints/` for the loss chart.
 
 </details>
 
@@ -98,7 +98,7 @@ python -m mathllm.report --metrics-csv reports/all_metrics.csv --out reproduced_
 
 ## Data and demo
 
-Dataset and model cards. [GSM8K](https://huggingface.co/datasets/openai/gsm8k) · [SVAMP](https://huggingface.co/datasets/ChilleD/SVAMP) · [Qwen2.5](https://huggingface.co/collections/Qwen/qwen25) · [Llama 3.2](https://huggingface.co/collections/meta-llama/llama-32)
+The run commands download data from [GSM8K](https://huggingface.co/datasets/openai/gsm8k) and [SVAMP](https://huggingface.co/datasets/ChilleD/SVAMP). See the model cards for weights and terms. [Qwen2.5 1.5B](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) · [Qwen2.5 3B](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct) · [Llama 3.2](https://huggingface.co/collections/meta-llama/llama-32)
 
 The [terminal demo](demo/preview.gif) illustrates three GSM8K cases where the RFT adapter corrected an error and one custom problem. The GSM8K excerpts are from OpenAI under the [MIT license](demo/GSM8K-LICENSE).
 

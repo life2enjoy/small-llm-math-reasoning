@@ -116,7 +116,7 @@ def main():
 
     metrics = {"model": args.model, "lora": args.lora, "tag": tag, "dataset": args.dataset, "method": args.method,
                "n_problems": len(examples), "correct": correct, "accuracy": correct / len(examples),
-               "seconds": round(elapsed, 1), "n_shots": args.n_shots if shots else 0,
+               "seconds": round(elapsed, 1), "backend": "vllm", "n_shots": args.n_shots if shots else 0,
                "samples": n}
     (out_dir / f"{args.method}.metrics.json").write_text(json.dumps(metrics, indent=2))
     print(f"[{tag}] {args.dataset}/{args.method}: accuracy = {metrics['accuracy']:.4f} "
